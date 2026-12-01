@@ -200,6 +200,7 @@ impl<'a> Keymaster<'a> {
 
     fn update(&self, operation: u32, input: &[u8]) -> Result<Vec<u8>> {
         let mut call = Message::call(SERVICE);
+        call.whole();
         call.u64(operation as u64);
         written(&mut call, &[]);
         call.bytes(input);
@@ -215,6 +216,7 @@ impl<'a> Keymaster<'a> {
 
     fn finish(&self, operation: u32) -> Result<Vec<u8>> {
         let mut call = Message::call(SERVICE);
+        call.whole();
         call.u64(operation as u64);
         written(&mut call, &[]);
         call.bytes(&[]);
@@ -229,6 +231,7 @@ impl<'a> Keymaster<'a> {
 
     fn abort(&self, operation: u32) -> Result<()> {
         let mut call = Message::call(SERVICE);
+        call.whole();
         call.u64(operation as u64);
         let reply = self.binder.transact(operation, ABORT, &call).context("drop the decryption")?;
         Answer::new(reply.bytes()).status().context("drop the decryption")
@@ -276,6 +279,7 @@ fn written(call: &mut Message, list: &[Parameter]) {
     for parameter in list {
         call.u32(parameter.tag as u32);
         call.u32(parameter.arm);
+        call.whole();
         call.u64(parameter.number);
         if parameter.arm == ARM_BLOB {
             call.bytes(parameter.blob);
@@ -287,6 +291,7 @@ fn written(call: &mut Message, list: &[Parameter]) {
 /// lock, as the key service takes it. A key that is not guarded by one takes
 /// a note of nothing.
 fn vouched(call: &mut Message, note: &Token) {
+    call.whole();
     call.u64(note.challenge as u64);
     call.u64(note.user as u64);
     call.u64(note.authenticator as u64);
@@ -296,6 +301,7 @@ fn vouched(call: &mut Message, note: &Token) {
 }
 
 fn empty_token(call: &mut Message) {
+    call.whole();
     call.u64(0);
     call.u64(0);
     call.u64(0);
@@ -305,6 +311,7 @@ fn empty_token(call: &mut Message) {
 }
 
 fn empty_verification(call: &mut Message) {
+    call.whole();
     call.u64(0);
     call.u64(0);
     call.bytes(&[]);
@@ -411,6 +418,17 @@ impl<'a> Keymaster<'a> {
     }
 }
 
+/// Ask the service to drop an operation, and hand back the reply unread.
+impl<'a> Keymaster<'a> {
+    pub fn abort_reply(&self, operation: u32) -> Result<Vec<u8>> {
+        let mut call = Message::call(SERVICE);
+        call.whole();
+        call.u64(operation as u64);
+        let reply = self.device.transact(ABORT, &call).context("drop the decryption")?;
+        Ok(reply.bytes().to_vec())
+    }
+}
+
 /// One way a run of parameters might be written down: a count, then for
 /// each of them the tag, the arm of its value that is set, and that value.
 fn run(call: &mut Message, app_id: &[u8], nonce: &[u8]) {
@@ -429,4 +447,17 @@ fn run(call: &mut Message, app_id: &[u8], nonce: &[u8]) {
     }
     let _ = app_id;
     let _ = nonce;
+}
+
+/// Ask the service to drop an operation it never opened, and hand back the
+/// reply unread: a call that carries one eight-byte value and nothing else,
+/// which is what tells whether such a value is written down right.
+impl<'a> Keymaster<'a> {
+    pub fn abort_reply(&self, operation: u32) -> Result<Vec<u8>> {
+        let mut call = Message::call(SERVICE);
+        call.whole();
+        call.u64(operation as u64);
+        let reply = self.device.transact(ABORT, &call).context("drop the decryption")?;
+        Ok(reply.bytes().to_vec())
+    }
 }
