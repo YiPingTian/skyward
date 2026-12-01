@@ -1,0 +1,40 @@
+name: polaris-image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  bin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: point the build at the runner's ndk
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-/usr/local/lib/android/sdk/ndk/28.2.13676358}"
+          test -d "$NDK" || NDK="$(ls -d /usr/local/lib/android/sdk/ndk/* | tail -1)"
+          echo "NDK=$NDK" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
+          mkdir -p .cargo
+          printf '[target.aarch64-linux-android]\nlinker = "%s/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"\n' "$NDK" > .cargo/config.toml
+          cat .cargo/config.toml
+      - name: skyward
+        run: cargo build --release --target aarch64-linux-android -p skyward
+      - name: system-init
+        run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target aarch64-linux-android -p skyward-system-init --target-dir target/system-init
+      - name: keymaster probe
+        run: cargo build --release --target aarch64-linux-android -p skyward-crypto --example keymaster_probe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skyward-bin
+          if-no-files-found: error
+          path: |
+            target/aarch64-linux-android/release/skyward
+            target/system-init/aarch64-linux-android/release/system-init
+            target/aarch64-linux-android/release/examples/keymaster_probe
