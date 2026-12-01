@@ -448,16 +448,3 @@ fn run(call: &mut Message, app_id: &[u8], nonce: &[u8]) {
     let _ = app_id;
     let _ = nonce;
 }
-
-/// Ask the service to drop an operation it never opened, and hand back the
-/// reply unread: a call that carries one eight-byte value and nothing else,
-/// which is what tells whether such a value is written down right.
-impl<'a> Keymaster<'a> {
-    pub fn abort_reply(&self, operation: u32) -> Result<Vec<u8>> {
-        let mut call = Message::call(SERVICE);
-        call.whole();
-        call.u64(operation as u64);
-        let reply = self.device.transact(ABORT, &call).context("drop the decryption")?;
-        Ok(reply.bytes().to_vec())
-    }
-}
