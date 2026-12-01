@@ -337,3 +337,40 @@ pub fn hex(bytes: &[u8]) -> String {
     }
     out
 }
+
+/// One address a reply carries: where the bytes are, how many there are,
+/// and whether they sit inside what another address of the same reply
+/// points at. The driver has already moved them into this program's own
+/// room, so they are read where they lie.
+pub struct Carried {
+    pub inside: bool,
+    pub at: u64,
+    pub length: u64,
+}
+
+/// The addresses a reply carries, in the order they were written.
+pub fn carried(bytes: &[u8]) -> Vec<Carried> {
+    const MAGIC: [u8; 4] = [0x85, 0x2a, 0x74, 0x70];
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at + 40 <= bytes.len() {
+        if bytes[at..at + 4] == MAGIC {
+            let inside = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().expect("four bytes")) != 0;
+            let where_at = u64::from_le_bytes(bytes[at + 8..at + 16].try_into().expect("eight bytes"));
+            let length = u64::from_le_bytes(bytes[at + 16..at + 24].try_into().expect("eight bytes"));
+            out.push(Carried { inside, at: where_at, length });
+            at += 40;
+        } else {
+            at += 4;
+        }
+    }
+    out
+}
+
+/// What one of a reply's addresses points at, read where the driver left it.
+pub fn pointed_bytes(at: u64, length: usize) -> Vec<u8> {
+    if at == 0 || length == 0 || length > 4096 {
+        return Vec::new();
+    }
+    unsafe { std::slice::from_raw_parts(at as *const u8, length) }.to_vec()
+}
