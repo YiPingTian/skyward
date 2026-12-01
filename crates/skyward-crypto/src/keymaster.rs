@@ -94,6 +94,13 @@ impl<'a> Keymaster<'a> {
 
     pub fn hardware(&self) -> Result<Hardware> {
         let reply = self.device.transact(GET_HARDWARE_INFO, &Message::call(SERVICE)).context("ask the key service about itself")?;
+    /// The bytes the service answered its description with, before any of
+    /// them are read as fields: the layout of a reply is what this shows.
+    pub fn hardware_reply(&self) -> Result<Vec<u8>> {
+        let reply = self.device.transact(GET_HARDWARE_INFO, &Message::call(SERVICE)).context("ask the key service about itself")?;
+        Ok(reply.bytes().to_vec())
+    }
+
         let mut read = Answer::new(reply.bytes());
         read.status().context("ask the key service about itself")?;
         let body = read.pointed().context("read what the key service said about itself")?;
@@ -317,4 +324,17 @@ fn refused_with(e: &anyhow::Error) -> Option<i32> {
         }
     }
     None
+}
+
+/// A reply as the hardware driver carries it, written out for reading the
+/// layout of an answer that is not known yet.
+pub fn hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 3);
+    for (i, b) in bytes.iter().enumerate() {
+        if i > 0 && i % 4 == 0 {
+            out.push(' ');
+        }
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
 }
