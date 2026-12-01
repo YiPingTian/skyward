@@ -1,17 +1,21 @@
 //! Ask the phone's keymaster over the hardware driver and say what it
-//! answers. This is what to run on the phone to see that the calls and the
-//! way they are written down are right, before any of it is trusted to
-//! unwrap the key for the data partition.
+//! answers, down to the bytes it carries, so that the way a call and its
+//! reply are written down can be seen rather than guessed.
 
 #[cfg(target_os = "android")]
 fn main() -> anyhow::Result<()> {
     use skyward_binder::driver::Binder;
-    use skyward_crypto::keymaster::{hex, Keymaster};
+    use skyward_crypto::keymaster::{carried, hex, pointed_bytes, Keymaster};
 
     let hardware = Binder::hardware()?;
     let service = Keymaster::open(&hardware)?;
     println!("serves: {}", service.serves()?);
-    println!("getHardwareInfo reply: {}", hex(&service.hardware_reply()?));
+    let reply = service.hardware_reply()?;
+    println!("getHardwareInfo reply: {}", hex(&reply));
+    for (i, address) in carried(&reply).iter().enumerate() {
+        let bytes = pointed_bytes(address.at, address.length as usize);
+        println!("  [{i}] inside={} at={:#x} length={} data={}", address.inside, address.at, address.length, hex(&bytes));
+    }
     Ok(())
 }
 
