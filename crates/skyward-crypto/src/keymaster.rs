@@ -19,7 +19,6 @@ use crate::token::Token;
 use anyhow::{bail, Context, Result};
 use skyward_binder::driver::Binder;
 use skyward_binder::hidl::{self, Answer, Message};
-#![cfg_attr(target_os = "android", allow(dead_code))]
 /// The phone's own key service, as the hardware service directory knows it.
 pub const SERVICE: &str = "android.hardware.keymaster@4.0::IKeymasterDevice";
 const INSTANCE: &str = "default";
