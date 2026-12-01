@@ -27,7 +27,7 @@ jobs:
       - name: skyward
         run: cargo build --release --target aarch64-linux-android -p skyward
       - name: system-init
-        run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target aarch64-linux-android -p skyward-system-init --target-dir target/system-init
+        run: RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,--allow-multiple-definition" cargo build --release --target aarch64-linux-android -p skyward-system-init --target-dir target/system-init
       - name: keymaster probe
         run: cargo build --release --target aarch64-linux-android -p skyward-crypto --example keymaster_probe
       - uses: actions/upload-artifact@v4
