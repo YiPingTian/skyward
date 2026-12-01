@@ -92,8 +92,6 @@ impl<'a> Keymaster<'a> {
         hidl::describes(&self.device)
     }
 
-    pub fn hardware(&self) -> Result<Hardware> {
-        let reply = self.device.transact(GET_HARDWARE_INFO, &Message::call(SERVICE)).context("ask the key service about itself")?;
     /// The bytes the service answered its description with, before any of
     /// them are read as fields: the layout of a reply is what this shows.
     pub fn hardware_reply(&self) -> Result<Vec<u8>> {
@@ -101,14 +99,15 @@ impl<'a> Keymaster<'a> {
         Ok(reply.bytes().to_vec())
     }
 
+    pub fn hardware(&self) -> Result<Hardware> {
+        let reply = self.device.transact(GET_HARDWARE_INFO, &Message::call(SERVICE)).context("ask the key service about itself")?;
         let mut read = Answer::new(reply.bytes());
         read.status().context("ask the key service about itself")?;
-        let body = read.pointed().context("read what the key service said about itself")?;
-        if body.len() < 8 {
-            bail!("the key service described itself in {} bytes", body.len());
-        }
-        let word = |at: usize| i32::from_le_bytes(body[at..at + 4].try_into().expect("four bytes"));
-        Ok(Hardware { version: word(0), security_level: word(4) })
+        // What comes back is written in place: the level that holds the key
+        // first, then the version its own firmware numbers itself with.
+        let level = read.i32().context("read the level that holds the keys")?;
+        let _version = read.i32();
+        Ok(Hardware { version: _version.unwrap_or(0), security_level: level })
     }
 
     /// What the key service says a key may be used for: each entry is a tag
