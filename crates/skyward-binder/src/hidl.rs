@@ -56,6 +56,20 @@ impl Message {
         m
     }
 
+    /// How much has been written so far, which a field that has to start
+    /// on a whole word needs to know.
+    pub fn here(&self) -> usize {
+        self.data.len()
+    }
+
+    /// Pad out to a whole word, as every field of eight bytes has to start
+    /// on one.
+    pub fn whole(&mut self) {
+        while !self.data.len().is_multiple_of(8) {
+            self.data.push(0);
+        }
+    }
+
     pub fn u32(&mut self, v: u32) {
         self.data.extend_from_slice(&v.to_le_bytes());
     }
