@@ -20,6 +20,10 @@ fn main() -> anyhow::Result<()> {
             let reply = service.characteristics_reply(&blob, &[])?;
             println!("getKeyCharacteristics reply: {}", hex(&reply));
         }
+        Some("abort") => {
+            let reply = service.abort_reply(0x1234)?;
+            println!("abort reply: {}", hex(&reply));
+        }
         Some("begin") => {
             let layout: u32 = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(0);
             let reply = service.begin_reply(&blob, &[], &[0x11; 12], layout)?;
