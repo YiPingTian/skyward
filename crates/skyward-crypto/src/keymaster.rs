@@ -374,3 +374,59 @@ pub fn pointed_bytes(at: u64, length: usize) -> Vec<u8> {
     }
     unsafe { std::slice::from_raw_parts(at as *const u8, length) }.to_vec()
 }
+
+/// What a call to the service answered, as it lies: a probe reads this
+/// rather than the fields, so that the way the call is written down can be
+/// told apart from the way the service's answer is read.
+impl<'a> Keymaster<'a> {
+    /// Ask what a key may be used for, and hand back the reply unread.
+    pub fn characteristics_reply(&self, key_blob: &[u8], app_id: &[u8]) -> Result<Vec<u8>> {
+        let mut call = Message::call(SERVICE);
+        call.bytes(key_blob);
+        call.bytes(app_id);
+        call.bytes(&[]);
+        let reply = self.device.transact(GET_KEY_CHARACTERISTICS, &call).context("ask what the key may be used for")?;
+        Ok(reply.bytes().to_vec())
+    }
+
+    /// Open a decryption, and hand back the reply unread. `layout` chooses
+    /// how a run of parameters is written down, which is what this is here
+    /// to tell apart.
+    pub fn begin_reply(&self, key_blob: &[u8], app_id: &[u8], nonce: &[u8], layout: u32) -> Result<Vec<u8>> {
+        let mut call = Message::call(SERVICE);
+        call.u32(PURPOSE_DECRYPT);
+        call.bytes(key_blob);
+        match layout {
+            0 => params(&mut call, app_id, nonce),
+            1 => run(&mut call, app_id, nonce),
+            _ => {
+                // Nothing at all, to see what the service says about a call
+                // that leaves the parameters out.
+                call.u32(0);
+            }
+        }
+        empty_token(&mut call);
+        let reply = self.device.transact(BEGIN, &call).context("start a decryption")?;
+        Ok(reply.bytes().to_vec())
+    }
+}
+
+/// One way a run of parameters might be written down: a count, then for
+/// each of them the tag, the arm of its value that is set, and that value.
+fn run(call: &mut Message, app_id: &[u8], nonce: &[u8]) {
+    let list = [
+        (TAG_BLOCK_MODE, ARM_ENUM, BLOCK_MODE_GCM as u64),
+        (TAG_PADDING, ARM_ENUM, PADDING_NONE as u64),
+        (TAG_MAC_LENGTH, ARM_INTEGER, 128),
+        (TAG_PURPOSE, ARM_ENUM, PURPOSE_DECRYPT as u64),
+    ];
+    call.u32(list.len() as u32);
+    for (tag, arm, number) in list {
+        call.u32(tag as u32);
+        call.u32(arm);
+        call.u64(number);
+        call.bytes(&[]);
+    }
+    let _ = app_id;
+    let _ = nonce;
+}
