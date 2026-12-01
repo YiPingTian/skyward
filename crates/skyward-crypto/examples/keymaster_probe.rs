@@ -6,13 +6,12 @@
 #[cfg(target_os = "android")]
 fn main() -> anyhow::Result<()> {
     use skyward_binder::driver::Binder;
-    use skyward_crypto::keymaster::Keymaster;
+    use skyward_crypto::keymaster::{hex, Keymaster};
 
     let hardware = Binder::hardware()?;
     let service = Keymaster::open(&hardware)?;
     println!("serves: {}", service.serves()?);
-    let info = service.hardware()?;
-    println!("hardware: version {} level {}", info.version, info.security_level);
+    println!("getHardwareInfo reply: {}", hex(&service.hardware_reply()?));
     Ok(())
 }
 
